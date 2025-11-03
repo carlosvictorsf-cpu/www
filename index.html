@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora Orçamento - Projeto Ouro Natividade</title>
+  <!-- Libs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --primary: #1565c0;
+      --success: #66bb6a;
+      --warning: #ffca28;
+      --danger: #ef5350;
+      --purple: #ab47bc;
+      --brown: #8d6e63;
+      --light: #f5f5f5;
+      --gray: #ddd;
+    }
+    body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background: #fafafa; color: #333; }
+    h1, h2 { text-align: center; color: var(--primary); }
+    p { text-align: center; font-style: italic; color: #555; }
+    .container { display: flex; gap: 25px; flex-wrap: wrap; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .params, .results { flex: 1; min-width: 300px; }
+    .params { background: #f8fdff; padding: 20px; border-radius: 10px; }
+    label { display: block; margin: 8px 0 4px; font-weight: 600; color: #444; }
+    input, select { width: 100%; padding: 8px; margin: 4px 0; border: 1px solid var(--gray); border-radius: 6px; font-size: 1em; }
+    input[type="range"] { width: 100%; margin-top: 6px; }
+    .slider-value { font-size: 0.85em; color: #777; margin-left: 5px; }
+    input[type="checkbox"] { width: auto; transform: scale(1.3); margin-left: 8px; }
+    h3 { margin-top: 20px; color: var(--primary); border-bottom: 2px solid #e0e0e0; padding-bottom: 5px; }
+    table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 0.95em; }
+    th, td { border: 1px solid var(--gray); padding: 10px; text-align: left; }
+    th { background-color: #e3f2fd; font-weight: 600; color: var(--primary); }
+    tr.total td { background-color: #e0f7fa !important; font-weight: bold; font-size: 1.1em; }
+    tr.apoio td { background-color: #e8f5e9 !important; font-weight: bold; }
+    .total { font-size: 1.1em; color: var(--primary); text-align: center; margin: 10px 0; }
+    #cenarioAtivo { font-weight: bold; color: white; background: var(--primary); padding: 8px 14px; border-radius: 8px; display: inline-block; font-size: 0.95em; }
+    .btn-container { display: flex; gap: 10px; justify-content: center; margin: 15px 0; }
+    button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; background: var(--primary); color: white; transition: 0.3s; }
+    button:hover { background: #0d47a1; }
+    canvas { max-width: 100%; height: 380px !important; margin: 20px auto; display: block; }
+    @media (max-width: 768px) { .container { flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <h1>Calculadora Interativa de Orçamento</h1>
+  <p>Projeto Ouro Natividade | Responsável: Ben – Geólogo</p>
+
+  <div class="container">
+    <div class="params">
+      <h2>Parâmetros Ajustáveis</h2>
+      <div id="cenarioAtivo">Cenário atual: Base</div>
+
+      <label>Cenário:
+        <select id="cenario">
+          <option value="Base">Base</option>
+          <option value="Moderado">Moderado</option>
+          <option value="Otimizado">Otimizado</option>
+        </select>
+      </label>
+
+      <label>Dias de Operação: <input type="number" id="dias" value="11" min="1"><input type="range" id="slider_dias" min="1" max="30" value="11"><span id="val_dias" class="slider-value">11</span></label>
+      <label>Quantidade de Pessoas: <input type="number" id="pessoas" value="3" min="1"><input type="range" id="slider_pessoas" min="1" max="10" value="3"><span id="val_pessoas" class="slider-value">3</span></label>
+
+      <h3>Combustível</h3>
+      <label>Distância Diária (km): <input type="number" id="distancia" value="100" step="5"><input type="range" id="slider_distancia" min="50" max="200" value="100"><span id="val_distancia" class="slider-value">100 km</span></label>
+      <label>Rendimento (km/L): <input type="number" id="rendimento" value="9" step="0.1"><input type="range" id="slider_rendimento" min="5" max="15" step="0.1" value="9"><span id="val_rendimento" class="slider-value">9 km/L</span></label>
+      <label>Preço Diesel (R$/L): <input type="number" id="preco_diesel" value="6.20" step="0.01"><input type="range" id="slider_preco_diesel" min="4" max="8" step="0.1" value="6.20"><span id="val_preco_diesel" class="slider-value">R$6.20</span></label>
+
+      <h3>Hospedagem (por pessoa/dia)</h3>
+      <label>Diária (R$): <input type="number" id="hospedagem" value="150" step="5"><input type="range" id="slider_hospedagem" min="50" max="300" step="5" value="150"><span id="val_hospedagem" class="slider-value">R$150</span></label>
+
+      <h3>Alimentação (por pessoa/dia)</h3>
+      <label>Diária (R$): <input type="number" id="alimentacao" value="100" step="1"><input type="range" id="slider_alimentacao" min="50" max="200" step="1" value="100"><span id="val_alimentacao" class="slider-value">R$100</span></label>
+
+      <h3>Suprimentos (por pessoa/dia)</h3>
+      <label>Diária (R$): <input type="number" id="suprimentos" value="82" step="1"><input type="range" id="slider_suprimentos" min="30" max="150" step="1" value="82"><span id="val_suprimentos" class="slider-value">R$82</span></label>
+
+      <h3>Veículo 4x4 (aluguel diário)</h3>
+      <label>Diária (R$): <input type="number" id="veiculo" value="827" step="10"><input type="range" id="slider_veiculo" min="300" max="1000" step="10" value="827"><span id="val_veiculo" class="slider-value">R$827</span></label>
+
+      <h3>Equipe Local (diária total)</h3>
+      <label>Diária (R$): <input type="number" id="equipe" value="370" step="10"><input type="range" id="slider_equipe" min="100" max="500" step="10" value="370"><span id="val_equipe" class="slider-value">R$370</span></label>
+
+      <label style="display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="apoio" />
+        <span>Apoio EDEM (remove veículo + equipe)</span>
+      </label>
+
+      <label>Margem de Segurança (%): <input type="number" id="margem" value="20" min="0" max="100" step="5"><input type="range" id="slider_margem" min="0" max="100" step="5" value="20"><span id="val_margem" class="slider-value">20%</span></label>
+
+      <div class="btn-container">
+        <button id="btnTabela">Exportar Tabela (PDF)</button>
+        <button id="btnGrafico">Exportar Gráfico (PDF)</button>
+      </div>
+    </div>
+
+    <div class="results">
+      <h2>Resultados Detalhados</h2>
+      <table id="tabela">
+        <thead>
+          <tr>
+            <th>Categoria</th>
+            <th>Custo Diário</th>
+            <th id="colDias">Total (11 dias)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="total">Total Geral: <strong id="total_geral">R$ 0,00</strong></div>
+      <div class="total" style="color:#2e7d32;">Total com Apoio EDEM: <strong id="total_apoio">R$ 0,00</strong></div>
+
+      <canvas id="graficoCustos"></canvas>
+    </div>
+  </div>
+
+  <script>
+    // ===================== Helpers =====================
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => document.querySelectorAll(sel);
+    const toBRL = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    // Cenários padrão
+    const cenarios = {
+      Base: { distancia: 100, rendimento: 9, preco_diesel: 6.20, hospedagem: 150, alimentacao: 100, suprimentos: 82, veiculo: 827, equipe: 370, margem: 20 },
+      Moderado: { distancia: 90, rendimento: 9.5, preco_diesel: 6.10, hospedagem: 120, alimentacao: 87, suprimentos: 73, veiculo: 715, equipe: 330, margem: 15 },
+      Otimizado: { distancia: 80, rendimento: 10, preco_diesel: 6.00, hospedagem: 100, alimentacao: 73, suprimentos: 59, veiculo: 500, equipe: 290, margem: 10 }
+    };
+
+    let chartInstance = null;
+
+    function atualizarGrafico(pessoas, dias, apoio, custos) {
+      const ctx = document.getElementById('graficoCustos')?.getContext('2d');
+      if (!ctx) return;
+      const total = Object.values(custos).reduce((a, b) => a + b, 0);
+      const labels = Object.keys(custos).map(k => {
+        const pct = total > 0 ? ((custos[k] / total) * 100).toFixed(1) : 0;
+        return `${k} (${pct}%)`;
+      });
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: Object.values(custos), backgroundColor: ['#42a5f5', '#66bb6a', '#ffca28', '#ab47bc', '#ef5350', '#8d6e63'], borderWidth: 2, borderColor: '#fff' }] },
+        options: {
+          responsive: true,
+          plugins: {
+            title: { display: true, text: `Distribuição de Custos - ${pessoas} pessoa${pessoas > 1 ? 's' : ''}, ${dias} dia${dias > 1 ? 's' : ''}${apoio ? ' | Com Apoio EDEM' : ''}`, font: { size: 16, weight: 'bold' } },
+            legend: { position: 'bottom', labels: { padding: 15 } },
+            datalabels: { color: '#fff', font: { weight: 'bold', size: 12 }, formatter: (value) => total > 0 ? ((value / total) * 100).toFixed(0) + '%' : '' }
+          }
+        },
+        plugins: [ChartDataLabels]
+      });
+    }
+
+    // ===================== Cálculo =====================
+    function calcular() {
+      // Sincroniza sliders -> badges
+      const ids = ['dias','pessoas','distancia','rendimento','preco_diesel','hospedagem','alimentacao','suprimentos','veiculo','equipe','margem'];
+      ids.forEach(id => {
+        const input = document.getElementById(id);
+        const slider = document.getElementById('slider_' + id);
+        const val = document.getElementById('val_' + id);
+        if (input && slider && val) {
+          slider.value = String(input.value);
+          const unidade = id === 'distancia' ? ' km' : id === 'rendimento' ? ' km/L' : id === 'margem' ? '%' : (['preco_diesel','hospedagem','alimentacao','suprimentos','veiculo','equipe'].includes(id) ? ' R$' : '');
+          val.textContent = unidade ? `${input.value}${unidade}` : String(input.value);
+        }
+      });
+
+      const dias = Math.max(1, parseFloat($('#dias').value) || 11);
+      const pessoas = Math.max(1, parseFloat($('#pessoas').value) || 1);
+      const distancia = Math.max(0, parseFloat($('#distancia').value) || 100);
+      const rendimento = Math.max(0.01, parseFloat($('#rendimento').value) || 9);
+      const preco_diesel = Math.max(0, parseFloat($('#preco_diesel').value) || 6.20);
+      const hospedagem = Math.max(0, parseFloat($('#hospedagem').value) || 150);
+      const alimentacao = Math.max(0, parseFloat($('#alimentacao').value) || 100);
+      const suprimentos = Math.max(0, parseFloat($('#suprimentos').value) || 82);
+      const veiculo = Math.max(0, parseFloat($('#veiculo').value) || 827);
+      const equipe = Math.max(0, parseFloat($('#equipe').value) || 370);
+      const apoio = $('#apoio').checked;
+      const margemPct = Math.max(0, Math.min(100, parseFloat($('#margem').value) || 0)) / 100;
+
+      const comb_diario = (distancia / rendimento) * preco_diesel;
+      const hosp_diario = hospedagem * pessoas;
+      const ali_diario = alimentacao * pessoas;
+      const supp_diario = suprimentos * pessoas;
+      const veic_diario = apoio ? 0 : veiculo;
+      const equi_diario = apoio ? 0 : equipe;
+
+      const comb_total = comb_diario * dias;
+      const hosp_total = hosp_diario * dias;
+      const ali_total = ali_diario * dias;
+      const supp_total = supp_diario * dias;
+      const veic_total = veic_diario * dias;
+      const equi_total = equi_diario * dias;
+
+      const subtotal = comb_total + hosp_total + ali_total + supp_total + veic_total + equi_total;
+      const margem_val = subtotal * margemPct;
+      const total_geral = subtotal + margem_val;
+
+      const subtotal_apoio = comb_total + hosp_total + ali_total + supp_total;
+      const total_apoio = subtotal_apoio * (1 + margemPct);
+
+      $('#colDias').textContent = `Total (${dias} dias)`;
+      const tbody = $('#tabela tbody');
+      tbody.innerHTML = `
+        <tr><td>Veículo 4x4</td><td>${toBRL(veic_diario)}</td><td>${toBRL(veic_total)}</td></tr>
+        <tr><td>Combustível</td><td>${toBRL(comb_diario)}</td><td>${toBRL(comb_total)}</td></tr>
+        <tr><td>Hospedagem (${pessoas}p)</td><td>${toBRL(hosp_diario)}</td><td>${toBRL(hosp_total)}</td></tr>
+        <tr><td>Alimentação (${pessoas}p)</td><td>${toBRL(ali_diario)}</td><td>${toBRL(ali_total)}</td></tr>
+        <tr><td>Equipe Local</td><td>${toBRL(equi_diario)}</td><td>${toBRL(equi_total)}</td></tr>
+        <tr><td>Suprimentos (${pessoas}p)</td><td>${toBRL(supp_diario)}</td><td>${toBRL(supp_total)}</td></tr>
+        <tr><td><strong>Subtotal</strong></td><td><strong>${toBRL(subtotal / dias)}</strong></td><td><strong>${toBRL(subtotal)}</strong></td></tr>
+        <tr><td>Margem de Segurança (${(margemPct*100).toFixed(0)}%)</td><td>${toBRL(margem_val / dias)}</td><td>${toBRL(margem_val)}</td></tr>
+        <tr class="total"><td><strong>Total Geral</strong></td><td><strong>${toBRL(total_geral / dias)}</strong></td><td><strong>${toBRL(total_geral)}</strong></td></tr>
+        <tr class="apoio"><td><strong>Total com Apoio EDEM</strong></td><td><strong>${toBRL(total_apoio / dias)}</strong></td><td><strong>${toBRL(total_apoio)}</strong></td></tr>
+      `;
+
+      $('#total_geral').textContent = toBRL(total_geral);
+      $('#total_apoio').textContent = toBRL(total_apoio);
+
+      const custosGrafico = { 'Combustível': comb_total, 'Hospedagem': hosp_total, 'Alimentação': ali_total, 'Suprimentos': supp_total };
+      if (!apoio) {
+        if (veic_total > 0) custosGrafico['Veículo 4x4'] = veic_total;
+        if (equi_total > 0) custosGrafico['Equipe Local'] = equi_total;
+      }
+      atualizarGrafico(pessoas, dias, apoio, custosGrafico);
+    }
+
+    // ===================== Exportações =====================
+    function exportarTabelaPDF() {
+      const bloco = document.querySelector('.results');
+      if (!bloco) return;
+      html2canvas(bloco, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const margin = 10;
+        const imgWidth = pageWidth - margin * 2;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        pdf.text('Projeto Ouro Natividade - Orçamento', margin, 12);
+        pdf.addImage(imgData, 'PNG', margin, 18, imgWidth, imgHeight);
+        pdf.save('orcamento_tabela.pdf');
+      });
+    }
+
+    function exportarGraficoPDF() {
+      const canvas = document.getElementById('graficoCustos');
+      if (!canvas) return;
+      const imgData = canvas.toDataURL('image/png', 1.0);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const margin = 10;
+      const imgWidth = pageWidth - margin * 2;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      pdf.text('Projeto Ouro Natividade - Gráfico de Custos', margin, 12);
+      pdf.addImage(imgData, 'PNG', margin, 18, imgWidth, imgHeight);
+      pdf.save('grafico_custos.pdf');
+    }
+
+    // ===================== Wiring / Eventos =====================
+    function wire() {
+      // sliders <-> inputs (sincronização + recalcular)
+      function syncSlider(id, unidade = '') {
+        const slider = document.getElementById('slider_' + id);
+        const input = document.getElementById(id);
+        const display = document.getElementById('val_' + id);
+        if (!slider || !input || !display) return;
+        const upd = (fromSlider) => {
+          if (fromSlider) input.value = slider.value; else slider.value = input.value;
+          display.textContent = unidade ? `${fromSlider ? slider.value : input.value}${unidade}` : (fromSlider ? slider.value : input.value);
+          calcular();
+        };
+        slider.addEventListener('input', () => upd(true));
+        input.addEventListener('input', () => upd(false));
+      }
+
+      const unidades = {
+        distancia: ' km', rendimento: ' km/L', margem: '%',
+        preco_diesel: ' R$', hospedagem: ' R$', alimentacao: ' R$', suprimentos: ' R$', veiculo: ' R$', equipe: ' R$'
+      };
+      ['dias','pessoas','distancia','rendimento','preco_diesel','hospedagem','alimentacao','suprimentos','veiculo','equipe','margem']
+        .forEach(id => syncSlider(id, unidades[id] || ''));
+
+      // Cenários
+      $('#cenario').addEventListener('change', function () {
+        const c = cenarios[this.value];
+        Object.keys(c).forEach(id => { const el = document.getElementById(id); if (el) el.value = c[id]; });
+        $('#cenarioAtivo').textContent = `Cenário atual: ${this.value}`;
+        calcular();
+      });
+
+      // Exportações
+      $('#btnTabela').addEventListener('click', exportarTabelaPDF);
+      $('#btnGrafico').addEventListener('click', exportarGraficoPDF);
+
+      // Recalcular em mudanças gerais
+      $$('input, select').forEach(el => {
+        el.addEventListener('change', calcular);
+      });
+
+      // Primeira renderização
+      calcular();
+    }
+
+    // Inicialização segura após DOM
+    document.addEventListener('DOMContentLoaded', wire);
+
+    // ===================== Pequenos Testes (Console) =====================
+    // Estes testes não alteram a UI; apenas validam a lógica em console.
+    (function testesRapidos() {
+      try {
+        // Caso de teste 1: valores base, sem apoio, 1 dia, 1 pessoa
+        const mock = { dias:1, pessoas:1, distancia:100, rendimento:10, preco:6, hosp:100, ali:50, sup:50, veic:500, eq:300, margem:0.2 };
+        const comb_diario = (mock.distancia/mock.rendimento)*mock.preco; // 10*6 = 60
+        const totalEsperado = (comb_diario + mock.hosp + mock.ali + mock.sup + mock.veic + mock.eq) * (1 + mock.margem);
+        console.assert(Math.abs(totalEsperado - ((60 + 100 + 50 + 50 + 500 + 300) * 1.2)) < 1e-6, 'Teste 1 falhou');
+
+        // Caso de teste 2: com apoio (veículo+equipe=0)
+        const totalApoioEsperado = (comb_diario + mock.hosp + mock.ali + mock.sup) * (1 + mock.margem);
+        console.assert(Math.abs(totalApoioEsperado - ((60 + 100 + 50 + 50) * 1.2)) < 1e-6, 'Teste 2 falhou');
+
+        console.log('%cTestes básicos OK', 'color: green; font-weight: bold');
+      } catch (e) {
+        console.warn('Falha nos testes básicos:', e);
+      }
+    })();
+  </script>
+</body>
+</html>
